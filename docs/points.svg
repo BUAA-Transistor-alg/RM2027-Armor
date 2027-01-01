@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1030" height="508" viewBox="0 0 1030 508" role="img" aria-labelledby="title desc">
+  <title id="title">正视装甲板时的十个关键点</title>
+  <desc id="desc">从左到右，上排为零、四、七、三，下排为一、五、六、二。八和九是两侧竖排第七与第八颗灯之间的中点。</desc>
+  <rect width="1030" height="508" rx="18" fill="#0d1929"/>
+  <g font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" fill="#f5f8ff">
+    <path d="M114 74H474L498 98V410L474 434H114L90 410V98Z" fill="#15283e" stroke="#35506b" stroke-width="2"/>
+    <rect x="141" y="130" width="306" height="248" rx="14" fill="#0d1929" stroke="#29405a" stroke-dasharray="5 5"/>
+    <path d="M294 91V417M107 254H481" stroke="#415b77" stroke-dasharray="5 6"/>
+    <path d="M280 254H308M294 240V268" stroke="#edf3f9" stroke-width="2"/>
+    <g text-anchor="middle">
+      <text x="294" y="220" fill="#c5d5ea" font-size="18">发光框中心</text>
+      <text x="294" y="301" fill="#a6bbd4" font-size="17">(8.5, 7.5)</text>
+    </g>
+    <g fill="#647b96">
+      <circle cx="114" cy="74" r="4.6"/>
+      <circle cx="114" cy="434" r="4.6"/>
+      <circle cx="138" cy="74" r="4.6"/>
+      <circle cx="138" cy="434" r="4.6"/>
+      <circle cx="162" cy="74" r="4.6"/>
+      <circle cx="162" cy="434" r="4.6"/>
+      <circle cx="186" cy="74" r="4.6"/>
+      <circle cx="186" cy="434" r="4.6"/>
+      <circle cx="210" cy="74" r="4.6"/>
+      <circle cx="210" cy="434" r="4.6"/>
+      <circle cx="234" cy="74" r="4.6"/>
+      <circle cx="234" cy="434" r="4.6"/>
+      <circle cx="258" cy="74" r="4.6"/>
+      <circle cx="258" cy="434" r="4.6"/>
+      <circle cx="282" cy="74" r="4.6"/>
+      <circle cx="282" cy="434" r="4.6"/>
+      <circle cx="306" cy="74" r="4.6"/>
+      <circle cx="306" cy="434" r="4.6"/>
+      <circle cx="330" cy="74" r="4.6"/>
+      <circle cx="330" cy="434" r="4.6"/>
+      <circle cx="354" cy="74" r="4.6"/>
+      <circle cx="354" cy="434" r="4.6"/>
+      <circle cx="378" cy="74" r="4.6"/>
+      <circle cx="378" cy="434" r="4.6"/>
+      <circle cx="402" cy="74" r="4.6"/>
+      <circle cx="402" cy="434" r="4.6"/>
+      <circle cx="426" cy="74" r="4.6"/>
+      <circle cx="426" cy="434" r="4.6"/>
+      <circle cx="450" cy="74" r="4.6"/>
+      <circle cx="450" cy="434" r="4.6"/>
+      <circle cx="474" cy="74" r="4.6"/>
+      <circle cx="474" cy="434" r="4.6"/>
+      <circle cx="90" cy="98" r="4.6"/>
+      <circle cx="498" cy="98" r="4.6"/>
+      <circle cx="90" cy="122" r="4.6"/>
+      <circle cx="498" cy="122" r="4.6"/>
+      <circle cx="90" cy="146" r="4.6"/>
+      <circle cx="498" cy="146" r="4.6"/>
+      <circle cx="90" cy="170" r="4.6"/>
+      <circle cx="498" cy="170" r="4.6"/>
+      <circle cx="90" cy="194" r="4.6"/>
+      <circle cx="498" cy="194" r="4.6"/>
+      <circle cx="90" cy="218" r="4.6"/>
+      <circle cx="498" cy="218" r="4.6"/>
+      <circle cx="90" cy="242" r="4.6"/>
+      <circle cx="498" cy="242" r="4.6"/>
+      <circle cx="90" cy="266" r="4.6"/>
+      <circle cx="498" cy="266" r="4.6"/>
+      <circle cx="90" cy="290" r="4.6"/>
+      <circle cx="498" cy="290" r="4.6"/>
+      <circle cx="90" cy="314" r="4.6"/>
+      <circle cx="498" cy="314" r="4.6"/>
+      <circle cx="90" cy="338" r="4.6"/>
+      <circle cx="498" cy="338" r="4.6"/>
+      <circle cx="90" cy="362" r="4.6"/>
+      <circle cx="498" cy="362" r="4.6"/>
+      <circle cx="90" cy="386" r="4.6"/>
+      <circle cx="498" cy="386" r="4.6"/>
+      <circle cx="90" cy="410" r="4.6"/>
+      <circle cx="498" cy="410" r="4.6"/>
+    </g>
+    <g text-anchor="middle" font-weight="bold" font-size="24">
+      <g fill="#53debf"><circle cx="114" cy="74" r="8" stroke="#0d1929" stroke-width="1.8"/><text x="114" y="42">0</text></g>
+      <g fill="#53debf"><circle cx="114" cy="434" r="8" stroke="#0d1929" stroke-width="1.8"/><text x="114" y="482">1</text></g>
+      <g fill="#53debf"><circle cx="474" cy="434" r="8" stroke="#0d1929" stroke-width="1.8"/><text x="474" y="482">2</text></g>
+      <g fill="#53debf"><circle cx="474" cy="74" r="8" stroke="#0d1929" stroke-width="1.8"/><text x="474" y="42">3</text></g>
+      <g fill="#ffbb66"><circle cx="186" cy="74" r="8" stroke="#0d1929" stroke-width="1.8"/><text x="186" y="42">4</text></g>
+      <g fill="#ffbb66"><circle cx="186" cy="434" r="8" stroke="#0d1929" stroke-width="1.8"/><text x="186" y="482">5</text></g>
+      <g fill="#ffbb66"><circle cx="402" cy="434" r="8" stroke="#0d1929" stroke-width="1.8"/><text x="402" y="482">6</text></g>
+      <g fill="#ffbb66"><circle cx="402" cy="74" r="8" stroke="#0d1929" stroke-width="1.8"/><text x="402" y="42">7</text></g>
+      <g fill="#85baff"><circle cx="90" cy="254" r="6" stroke="#0d1929" stroke-width="1.8"/><text x="46" y="262">8</text></g>
+      <g fill="#85baff"><circle cx="498" cy="254" r="6" stroke="#0d1929" stroke-width="1.8"/><text x="542" y="262">9</text></g>
+    </g>
+    <path d="M582 48V460" stroke="#324862"/>
+    <text x="625" y="72" font-size="27" font-weight="bold">装甲板十点布局</text>
+    <text x="625" y="106" font-size="17" fill="#a6bbd4">正视板面　·　点号从 0 开始</text>
+    <text x="625" y="171" font-size="21" font-weight="bold" fill="#53debf">0 – 3　横排外端点</text>
+    <text x="625" y="205" font-size="17.5" fill="#dce7f7">上、下排各第 1 和第 16 颗灯的中心</text>
+    <text x="625" y="264" font-size="21" font-weight="bold" fill="#ffbb66">4 – 7　横排内点</text>
+    <text x="625" y="298" font-size="17.5" fill="#dce7f7">上、下排各第 4 和第 13 颗灯的中心</text>
+    <text x="625" y="357" font-size="21" font-weight="bold" fill="#85baff">8 – 9　竖排中点</text>
+    <text x="625" y="391" font-size="17.5" fill="#dce7f7">左、右排第 7 和第 8 颗灯之间的中点</text>
+    <text x="625" y="459" font-size="16" fill="#a6bbd4">直排灯珠从 1 开始计数，忽略倒角。</text>
+  </g>
+</svg>

@@ -1,0 +1,11 @@
+{
+  "note": "Approximate fixed camera for the 24 mm / ~2 m high-angle demo only. Replace with measured calibration.",
+  "width": 1280, "height": 720,
+  "K": [1200, 0, 640, 0, 1200, 360, 0, 0, 1],
+  "dist": [],
+  "pitch_x_mm": 6.4, "pitch_y_mm": 6.4,
+  "sigma_px": 0.8,
+  "tilt_deg": 15,
+  "pitch_down_deg": 11.7283, "roll_deg": -1.64,
+  "twc_m": [0, 0, 0.90]
+}
