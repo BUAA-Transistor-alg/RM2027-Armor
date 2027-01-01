@@ -8,14 +8,7 @@
 
 ## 实拍演示
 
-**[▶ 在哔哩哔哩观看十点定位、整车跟踪与 100 毫秒预测](https://www.bilibili.com/video/BV1BY22zFEZU/)**
-
-<details>
-<summary>展开内嵌播放器（GitHub 请使用上方链接）</summary>
-
-<iframe src="//player.bilibili.com/player.html?isOutside=true&aid=117877290111144&bvid=BV1BY22zFEZU&cid=44951208180&p=1" title="RoboMaster 2027 十点装甲板识别与整车预测实拍演示" width="100%" height="450" loading="lazy" scrolling="no" border="0" frameborder="no" framespacing="0" allowfullscreen="true"></iframe>
-
-</details>
+**[十点定位、整车跟踪与 100 毫秒预测演示视频](https://www.bilibili.com/video/BV1BY22zFEZU/)**
 
 早期实拍演示使用 AVG 检测模型。本仓库使用 Neighbors75 模型，更新了遮挡处理和局部精修。两者采用同一套整车预测方法，逐帧检测结果可能有差异。
 
@@ -134,8 +127,8 @@ cmake --build build --parallel 2
 
 感谢以下作者和团队公开分享模型设计与状态估计方法。
 
-- **装甲板检测**　YOLO 关键点模型的设计参考了 [RoboMaster 社区分享的 0526 模型](https://bbs.robomaster.com/article/54091?source=13)。
-- **初版预测器**　从单板位姿估计整车运动时，参考了 [RoboMaster 社区分享的扩展卡尔曼滤波（EKF）实现](https://bbs.robomaster.com/article/803315?source=4)。
+- **装甲板检测**　YOLO 关键点模型的设计参考了 [深圳大学RobotPilots战队的 0526 模型](https://bbs.robomaster.com/article/54091?source=13)。
+- **初版预测器**　从单板位姿估计整车运动时，参考了 [同济大学SuperPower战队的EKF实现](https://bbs.robomaster.com/article/803315?source=4)。
 - **当前预测器**　参考 [WUST-RM/awakening](https://github.com/WUST-RM/awakening)，采用迭代误差状态扩展卡尔曼滤波（**IESEKF**），直接用关键点的像素重投影误差更新整车状态。
 
 ## 许可证
