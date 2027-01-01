@@ -4,7 +4,20 @@
 
 仓库只保留一条实测选定的处理流程。C++17 源码、整图检测权重、局部精修与运动预测参数、演示程序和测试均在这里。系统依赖装好后可离线运行，无需下载模型、打开其他工程或提供逐帧标注。
 
-**先看效果**　[运行演示](#运行演示) · [样片与原片](samples/README.md) · [算法详解](docs/algorithm.md) · [接入与输出](docs/integration.md) · [验证与局限](docs/validation.md)
+[运行演示](#运行演示) · [样片与原片](samples/README.md) · [算法详解](docs/algorithm.md) · [接入与输出](docs/integration.md) · [验证与局限](docs/validation.md) · [参考与致谢](#参考与致谢)
+
+## 实拍演示
+
+**[▶ 在哔哩哔哩观看十点定位、整车跟踪与 100 毫秒预测](https://www.bilibili.com/video/BV1BY22zFEZU/)**
+
+<details>
+<summary>展开内嵌播放器（GitHub 请使用上方链接）</summary>
+
+<iframe src="//player.bilibili.com/player.html?isOutside=true&aid=117877290111144&bvid=BV1BY22zFEZU&cid=44951208180&p=1" title="RoboMaster 2027 十点装甲板识别与整车预测实拍演示" width="100%" height="450" loading="lazy" scrolling="no" border="0" frameborder="no" framespacing="0" allowfullscreen="true"></iframe>
+
+</details>
+
+早期实拍演示使用 AVG 检测模型。本仓库使用 Neighbors75 模型，更新了遮挡处理和局部精修。两者采用同一套整车预测方法，逐帧检测结果可能有差异。
 
 > **演示输入经过重度有损压缩。** 完整包内的 `samples/spin.mp4` 只有约 103 KiB，保留 6 秒全画面。降帧和压缩均会影响定位。要看完整效果，请从 [RoboMaster 官方原视频来源](https://bbs.robomaster.com/wiki/20204847/2320889?source=7) 取得原片并用 `--input` 指定。[截取位置、重制步骤与素材授权说明](samples/README.md)也适用于不带视频的源码包。
 
@@ -117,6 +130,16 @@ cmake --build build --parallel 2
 | [src/motion](src/motion) · [src/motion/base](src/motion/base) | 整车与前哨站跟踪预测、静止板滤波 |
 | [tests](tests) | 单板、运动、静止板与样片回放测试 |
 
+## 参考与致谢
+
+感谢以下作者和团队公开分享模型设计与状态估计方法。
+
+- **装甲板检测**　YOLO 关键点模型的设计参考了 [RoboMaster 社区分享的 0526 模型](https://bbs.robomaster.com/article/54091?source=13)。
+- **初版预测器**　从单板位姿估计整车运动时，参考了 [RoboMaster 社区分享的扩展卡尔曼滤波（EKF）实现](https://bbs.robomaster.com/article/803315?source=4)。
+- **当前预测器**　参考 [WUST-RM/awakening](https://github.com/WUST-RM/awakening)，采用迭代误差状态扩展卡尔曼滤波（**IESEKF**），直接用关键点的像素重投影误差更新整车状态。
+
 ## 许可证
+
+版权所有 © 2027 [BUAA-Transistor-alg](https://github.com/BUAA-Transistor-alg)。
 
 项目自有代码、说明、整图模型及内嵌参数按 [MIT 许可证](LICENSE) 发布。第三方依赖遵循各自许可证。RoboMaster 官方实拍素材、压缩节选及演示截图中的实拍画面归原权利人所有，**不在 MIT 授权范围内**。分发素材前请核实[官方来源及相关权限](samples/README.md)。本项目为独立实现。
