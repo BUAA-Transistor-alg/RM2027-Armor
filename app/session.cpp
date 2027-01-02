@@ -80,11 +80,13 @@ Report Session::step(const Frame &frame, const am::View &calibration, const armo
             history.pop_front();
         // Only compare an already issued forecast, never recompute it with the new state.
         auto offset = [&](const Prediction &p) { return std::abs(p.future.t - frame.t); };
-        auto best = std::min_element(history.begin(), history.end(),
-                                     [&](auto &a, auto &b) { return offset(a) < offset(b); });
-        if (best != history.end() && offset(*best) <= tolerance) {
-            track.arrived = *best;
-            history.erase(history.begin(), std::next(best));
+        // Due times are ordered. Long horizons can leave many future records
+        // in the queue, so advance only while the next record is closer.
+        while (history.size() > 1 && offset(history[1]) < offset(history.front()))
+            history.pop_front();
+        if (!history.empty() && offset(history.front()) <= tolerance) {
+            track.arrived = std::move(history.front());
+            history.pop_front();
             compare(track, r);
         }
         if (s.confirmed) {

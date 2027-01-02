@@ -84,14 +84,21 @@ struct Transition {
 Transition fit_transition(const std::deque<History> &seq, int dir, double velocity, double accel);
 // 仅在有新观测时拟合。角度在连续角上拟合，输出时才折回主值。
 struct Curve {
+    static constexpr double correction_window = .5;
     V4 p = V4::Zero(), v = V4::Zero(), a = V4::Zero();
     V4 quadratic = V4::Zero(), cubic = V4::Zero();
     V4 frequency = V4::Zero(), sine = V4::Zero(), cosine = V4::Zero();
+    // 半秒处切线中来自网络的净速度，以及无网络速度到长窗趋势的差值。
+    V4 learned_velocity = V4::Zero(), trend_delta = V4::Zero();
+    // 视线坐标下各方向的拟合权重，已变换回世界坐标。
+    M4 trend_weight = M4::Zero();
+    double fade_start = correction_window;
     Transition ramp;
     Eigen::Vector2d horizontal{1., 0.};
     void evaluate(bool fixed, double dt, Vec &predicted) const;
 };
-void adapt_vehicle(Curve &curve, const std::deque<History> &seq, const V3 &line);
+// 写入修正曲线，同时返回三个网络输出均为零时的参考速度。
+V4 adapt_vehicle(Curve &curve, const std::deque<History> &seq, const V3 &line);
 struct Hypothesis {
     int offset = 0;
     double log_weight = 0;

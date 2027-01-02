@@ -102,11 +102,12 @@ void vehicle(Curve &c, const Data &data, const V3 &line) {
     if (data.back().t - data.front().t < .20 || line.head<2>().norm() < .01)
         return;
     const V4 filtered = c.v;
-    adapt_vehicle(c, data, line);
+    const V4 reference = adapt_vehicle(c, data, line);
     M4 axes = M4::Identity();
     const Eigen::Vector2d dir = line.head<2>().normalized();
     axes.topLeftCorner<2, 2>() << dir.y(), -dir.x(), dir.x(), dir.y();
     V4 rate = axes * c.v, quad = axes * c.quadratic, cubic = axes * c.cubic;
+    V4 base = axes * reference;
     const V4 raw = axes * filtered;
     const double scale = std::clamp(line.norm() / 4., .65, 1.55);
     const V4 noise(.0022 * scale, .0060 * scale * scale, .0015, .0052 * scale);
@@ -116,12 +117,16 @@ void vehicle(Curve &c, const Data &data, const V3 &line) {
     if (shortterm.valid()) {
         shift = .65 * clip((axes * (shortterm.p - c.p))[1], noise[1] * 2.);
     }
+    constexpr double h = Curve::correction_window;
+    constexpr double q = -3.8, r = 3.6;
     for (int k : {0, 1, 3}) {
         const double amount = k == 1 ? .18 : (k == 0 ? .60 : .69);
         const double change = amount * (raw[k] - rate[k]);
         rate[k] += change;
-        quad[k] -= change * 3.8;
-        cubic[k] += change * 3.6;
+        quad[k] += change * q;
+        cubic[k] += change * r;
+        // 在同一组融合权重下，直接计算网络输出为零时的末端切线，不重复推理。
+        base[k] += amount * (raw[k] - base[k]) * (1. + 2. * h * q + 3. * h * h * r);
     }
     if (span > .45) {
         Data local;
@@ -143,11 +148,13 @@ void vehicle(Curve &c, const Data &data, const V3 &line) {
                 const double gap = std::abs(raw[k] - fit.slope[k]);
                 const double gate = k == 3 ? .21 : (k ? .10 : .044);
                 const double agree = 1. - ramp(gap / gate, .45, 1.45);
-                const double amount = (k == 1 ? .15 : 1.) * agree * (1. - ramp(residual, .78, 1.50)) *
-                                      ramp(fit.span, .52, 1.04);
+                const double quality = 1. - ramp(residual, .78, 1.50);
+                const double coverage = ramp(fit.span, .52, 1.04);
+                const double amount = (k == 1 ? .15 : 1.) * agree * quality * coverage;
                 if (amount <= 0.)
                     continue;
                 rate[k] = blend(rate[k], fit.slope[k], amount);
+                base[k] = blend(base[k], fit.slope[k], amount);
                 quad[k] *= 1. - amount;
                 cubic[k] *= 1. - amount;
                 if (k == 1)
@@ -158,8 +165,38 @@ void vehicle(Curve &c, const Data &data, const V3 &line) {
     c.v = axes.transpose() * rate;
     c.quadratic = axes.transpose() * quad;
     c.cubic = axes.transpose() * cubic;
+    c.learned_velocity =
+        c.v + (2. * h) * c.quadratic + (3. * h * h) * c.cubic - axes.transpose() * base;
     c.p.head<3>() += line.normalized() * shift;
+
+    // 两段直线拟合都只使用滤波历史，长时趋势中不包含网络对速度的修正。
+    if (span < .72)
+        return;
+    const auto recent = polynomial(data, std::min(.72, .5 * span));
+    const auto history = polynomial(data, 3.);
+    if (!recent.valid() || recent.span < .30 || !history.valid() || history.span <= recent.span)
+        return;
+    const V4 slope = axes * history.slope, gap = axes * (history.slope - recent.slope);
+    const V4 offset = axes * (history.intercept - recent.intercept);
+    V4 stable = V4::Zero(), delta = V4::Zero();
+    for (int k : {X, Y, A}) {
+        // 将斜率差折算为近期半个窗口内的位移差，与两条直线的截距差一起检查。
+        const double error = std::max(std::abs(offset[k]), .5 * recent.span * std::abs(gap[k]));
+        const double weight = 1. - ramp(error / noise[k], 2., 6.);
+        stable[k] = weight * ramp(history.span, .72, 1.4);
+        // 变速时，平移只保留各段速度共同支持的部分。转动改用当前滤波角速度，
+        // 避免因较早的反向运动或噪声把持续自旋也逐渐减到零。
+        double fallback = raw[k];
+        if (k != A) {
+            const double variation = std::max(std::abs(gap[k]), std::abs(slope[k] - raw[k]));
+            fallback = std::copysign(std::max(0., std::abs(slope[k]) - 2. * variation), slope[k]);
+        }
+        delta[k] = blend(fallback, slope[k], weight) - base[k];
+    }
+    c.trend_delta = axes.transpose() * delta;
+    c.trend_weight = axes.transpose() * stable.asDiagonal() * axes;
 }
+
 // 周期成分需要在历史窗口的前段拟合后，还能正确预测已观测的末段。
 // 线性趋势允许持续转动和周期变速并存。频率来自观测，不输入转动周期。
 struct Oscillator {
@@ -277,12 +314,16 @@ void periodic(Curve &c, const Data &seq, const V3 &line) {
         c.p += axis * (weight * .12 * (all.at(0) - axis.dot(c.p - p)));
         c.quadratic -= axis * (weight * axis.dot(c.quadratic));
         c.cubic -= axis * (weight * axis.dot(c.cubic));
+        c.learned_velocity -= axis * (weight * axis.dot(c.learned_velocity));
+        c.trend_delta -= axis * (weight * axis.dot(c.trend_delta));
     }
 }
 } // namespace
 
 void Hypothesis::fit(const Layout &l, const View &view) {
     curve = Curve{};
+    // 总时距包含最后观测的年龄。即使短时遮挡，查询未来半秒也不提前进入衰减段。
+    curve.fade_start = Curve::correction_window + l.cfg.max_coast;
     curve.p = history.back().state;
     curve.v = x.segment<4>(VX);
     if (history.size() < 5)
@@ -315,11 +356,33 @@ void Curve::evaluate(bool fixed, double dt, Vec &state) const {
             blend(end * dt + .5 * (w - end) * time, ramp.angle(dt) - ramp.angle(0), ramp.weight);
         vel[3] = blend(end, ramp.speed(dt), ramp.weight);
     } else {
-        value += v * dt;
-        const double time = std::min(.5, dt);
+        const double linear_time = std::min(dt, fade_start);
+        value += v * linear_time;
+        // 前半秒使用三次位移曲线，随后沿半秒处的切线延伸到衰减起点。
+        const double time = std::min(correction_window, dt);
         const V4 rate = 2. * time * quadratic + 3. * sq(time) * cubic;
-        value += sq(time) * (quadratic + time * cubic) + (dt - time) * rate;
+        value += sq(time) * (quadratic + time * cubic) + (linear_time - time) * rate;
         vel += rate;
+        if (dt > fade_start) {
+            // 用长窗直线作参考。网络的净修正一半快衰减、一半慢衰减，
+            // 基础速度与长窗速度之差只用快项。直接积分，避免大位移相减。
+            constexpr double fast = .25, slow = 3.;
+            const double u = dt - fade_start;
+            const double f = -std::expm1(-u / fast), s = -std::expm1(-u / slow);
+            const V4 base = vel - learned_velocity;
+            const V4 trend = base + trend_delta;
+            const V4 anchor = p + trend * fade_start;
+            const V4 shift = value - anchor + learned_velocity * (.5 * (fast * f + slow * s)) -
+                             trend_delta * (fast * f);
+            const V4 drift = learned_velocity * (1. - .5 * (f + s)) - trend_delta * (1. - f);
+            // 按拟合可信度平滑消除偏移。速度中的 dw 项是位置混合权重的导数。
+            const double duration = std::max(2. - fade_start, .5);
+            const double x = std::min(1., u / duration);
+            const double w = x * x * (3. - 2. * x);
+            const double dw = 6. * x * (1. - x) / duration;
+            value = p + trend * dt + shift - trend_weight * (w * shift);
+            vel = trend + drift - trend_weight * (w * drift + dw * shift);
+        }
         for (int k : {0, 1, 3}) {
             if (frequency[k] == 0.)
                 continue;

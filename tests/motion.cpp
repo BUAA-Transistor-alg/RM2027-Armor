@@ -153,7 +153,7 @@ void known_motion(bool fixed) {
         if (frame < 186)
             continue;
         assert(status.confirmed && status.height_resolved);
-        for (double dt : {.0, .073, .25, .5}) {
+        for (double dt : {.0, .073, .25, .5, .501, .75, 1., 1.375, 2., 5.}) {
             auto estimate = tracker.forecast(dt);
             assert(estimate && estimate->height_resolved);
             assert(std::abs(estimate->t - t - dt) < 1.e-10);
@@ -178,6 +178,7 @@ void missing_and_coasting() {
     View v = camera();
     Observations none;
     assert(!t.forecast(0) && t.forecast_candidates(.2).empty());
+    assert(!t.forecast(1.5) && t.forecast_candidates(3.).empty());
     auto good = capture(v, c, true_plate(false, 0, 0));
     auto bad = good;
     bad.target = TargetClass::Robot4;
@@ -205,22 +206,29 @@ void missing_and_coasting() {
     v.t = .1;
     assert(t.step(v, Observations{good}).confirmed);
     auto old = t.forecast(.11);
+    auto later = t.forecast(1.61);
     auto generation = t.status().generation;
     v.t = .16;
     auto coast = t.step(v, none);
     assert(coast.confirmed && !coast.matched);
     assert(cv::norm(old->center - t.forecast(.05)->center) < 1.e-9);
+    const auto coast_later = t.forecast(1.55);
+    assert(later && coast_later && std::abs(later->t - coast_later->t) < 1.e-12);
+    assert(cv::norm(later->plates[0].center - coast_later->plates[0].center) < 1.e-9);
     v.t = .38;
     assert(!t.step(v, none).confirmed && !t.forecast(0));
+    assert(!t.forecast(1.5) && t.forecast_candidates(3.).empty());
     v.t = .41;
     assert(t.step(v, Observations{good}).generation == generation);
     v.t = 1.01;
     assert(!t.step(v, none).initialized && !t.forecast(0));
     v.t = 1.04;
     assert(t.step(v, Observations{good}).generation > generation);
-    invalid([&] { t.forecast(.51); });
+    assert(t.forecast(.51));
     invalid([&] { t.forecast(-.01); });
     invalid([&] { t.forecast(std::numeric_limits<double>::quiet_NaN()); });
+    invalid([&] { t.forecast(std::numeric_limits<double>::infinity()); });
+    invalid([&] { t.forecast_candidates(-std::numeric_limits<double>::infinity()); });
     invalid([&] { t.step(camera(-2.), none); });
     v.t = 2.;
     v.Rwc(0, 0) = -1;
@@ -322,8 +330,16 @@ void ambiguity() {
         auto alternatives = tracker.forecast_candidates(.5);
         assert(!alternatives.empty());
         double sum = 0.;
+        auto later = tracker.forecast_candidates(2.75);
+        assert(later.size() == alternatives.size());
         for (const auto &h : alternatives)
             sum += h.weight;
+        for (size_t i = 0; i < later.size(); ++i) {
+            assert(later[i].height_index == alternatives[i].height_index);
+            assert(later[i].weight == alternatives[i].weight);
+            assert(std::abs(later[i].estimate.t - v.t - 2.75) < 1.e-10);
+            assert(later[i].estimate.plates.size() == 3);
+        }
         assert(std::abs(sum - 1.) < 1.e-10);
         if (prior) {
             assert(status.height_index == 1 && alternatives[0].weight > .98);
@@ -425,8 +441,13 @@ void time_derivatives() {
             c.frequency << 2., 2.85, 0., 1.83;
             c.sine << .64, -.11, 0., .51;
             c.cosine << -.1, .6, 0., -.32;
+            c.fade_start = .74;
+            c.learned_velocity << .18, -.15, 0., .27;
+            c.trend_delta << -.03, .04, 0., -.09;
+            c.trend_weight.topLeftCorner<2, 2>() << .68, -.24, -.24, .82;
+            c.trend_weight(A, A) = .6;
         }
-        for (double t : {.01, .14, .25, .49, .5, .57, .73}) {
+        for (double t : {.01, .14, .25, .49, .5, .57, .73, .74, .75, 1., 1.5, 2., 2.75, 5., 60.}) {
             Vec x = Vec::Zero(N), y = x, z = x;
             constexpr double eps = 1.e-6;
             c.evaluate(fixed, t - eps, x);
@@ -436,6 +457,86 @@ void time_derivatives() {
             d[A] = wrap(d[A]);
             assert((d / (2 * eps) - y.segment<4>(VX)).norm() < 4.e-6);
         }
+    }
+}
+void long_horizon() {
+    // Without a learned component or a fitted trend, continue along the tangent.
+    Curve c;
+    c.p << .3, 3., .2, .1;
+    c.v << .4, -.1, 0., 4.;
+    c.quadratic << .75, -.3, 0., -1.;
+    c.cubic << -.6, .12, 0., .4;
+    Vec boundary = Vec::Zero(N), later = boundary;
+    c.evaluate(false, .5, boundary);
+    for (double t : {.500001, .9, 1.7, 5., 60.}) {
+        c.evaluate(false, t, later);
+        V4 expected = boundary.head<4>() + (t - .5) * boundary.segment<4>(VX);
+        expected[A] = wrap(expected[A]);
+        assert((later.head<4>() - expected).norm() < 1.e-10);
+        assert((later.segment<4>(VX) - boundary.segment<4>(VX)).norm() < 1.e-12);
+    }
+    c.frequency[X] = turn;
+    c.sine[X] = .2;
+    c.evaluate(false, 2.25, later);
+    assert(std::abs(later[X] - (boundary[X] + 1.75 * boundary[VX] + .2)) < 1.e-10);
+    // An isolated neural speed correction has a finite displacement integral.
+    Curve fading;
+    fading.fade_start = .74;
+    fading.v[X] = 1.;
+    fading.learned_velocity[X] = 1.;
+    fading.v[Y] = -.4;
+    for (double u : {0., .01, .25, 1.26, 3., 10., 60., 300.}) {
+        fading.evaluate(false, .74 + u, later);
+        const double fast = std::exp(-u / .25), slow = std::exp(-u / 3.);
+        const double shift = .5 * (.25 * (1. - fast) + 3. * (1. - slow));
+        assert(std::abs(later[X] - (.74 + shift)) < 1.e-10);
+        assert(std::abs(later[VX] - .5 * (fast + slow)) < 1.e-10);
+        assert(std::abs(later[Y] + .4 * (.74 + u)) < 1.e-10 && later[VY] == -.4);
+    }
+    assert(std::abs(later[X] - (.74 + 1.625)) < 1.e-10 && std::abs(later[VX]) < 1.e-10);
+    // A braking outpost reaches zero velocity and stays there.
+    Curve stop;
+    stop.v[A] = rated;
+    stop.a[A] = -rated / 2;
+    stop.evaluate(true, 2., boundary);
+    stop.evaluate(true, 10., later);
+    assert(std::abs(later[W]) < 1.e-12 && std::abs(later[A] - boundary[A]) < 1.e-12);
+}
+void steady_vehicle() {
+    // The short-window filter can report a different velocity from the multi-turn history.
+    // Check the actual fit, including the rotation from the camera axes to world axes.
+    for (double sign : {-1., 1.}) {
+        auto cfg = config(false);
+        cfg.max_coast = .37;
+        Hypothesis h;
+        const V4 velocity(.4 * sign, -.3, 0., sign * 5.2);
+        const V4 current(1.1, 4., .27, sign * 18.5);
+        for (int i = 0; i <= 192; ++i) {
+            const double t = i / 60.;
+            h.history.push_back({t, current + (t - 3.2) * velocity, velocity});
+        }
+        h.x.head<4>() = current;
+        h.x.segment<4>(VX) = velocity + V4(.02, -.04, 0., .10);
+        h.fit(Layout(cfg), camera(3.2));
+        Vec out = Vec::Zero(N);
+        assert(std::abs(h.curve.fade_start - .87) < 1.e-12);
+        for (double t : {60., 2., 5.}) {
+            h.curve.evaluate(false, t, out);
+            V4 diff = out.head<4>() - current - t * velocity;
+            diff[A] = wrap(diff[A]);
+            assert(diff.norm() < 1.e-9);
+            assert((out.segment<4>(VX) - velocity).norm() < 1.e-10);
+        }
+        // A shorter history still runs the network, but cannot supply the long fit.
+        // With matching filter and reference velocities the correction must disappear.
+        while (h.history.size() > 25)
+            h.history.pop_front();
+        h.x.segment<4>(VX) = velocity;
+        h.fit(Layout(cfg), camera(3.2));
+        assert(h.curve.trend_weight.isZero() && h.curve.trend_delta.isZero());
+        assert(h.curve.learned_velocity.norm() > 1.e-5);
+        h.curve.evaluate(false, 120., out);
+        assert((out.segment<4>(VX) - velocity).norm() < 1.e-10);
     }
 }
 void occluded_outpost() {
@@ -484,7 +585,7 @@ void causal() {
             }
         assert(sa.updates == b.step(v, z).updates);
         auto aa = a.forecast(.499);
-        for (double dt : {0., .011, .24, .43, .5})
+        for (double dt : {0., 2.4, .011, .24, 5.2, .43, .5, 1.})
             assert(a.forecast(dt));
         auto bb = b.forecast(.499);
         assert(aa && bb && aa->yaw == bb->yaw && cv::norm(aa->center - bb->center) == 0.);
@@ -514,6 +615,8 @@ int main() {
     transition_and_direction();
     direction_recovery();
     time_derivatives();
+    long_horizon();
+    steady_vehicle();
     boundary_and_points();
     unwrapped_spin();
     ambiguity();

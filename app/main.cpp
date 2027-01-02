@@ -21,9 +21,11 @@ struct Options {
 };
 void help() {
     std::cout << R"(armor_demo  [--input VIDEO] [--camera JSON] [--model ONNX] [--device CPU|GPU]
-            [--output VIDEO.mp4] [--jsonl FILE] [--show] [--lead-ms 1..500]
+            [--output VIDEO.mp4] [--jsonl FILE] [--show] [--lead-ms MILLISECONDS]
             [--start SECONDS] [--frames COUNT]
 Run from the project root. Defaults to the included short clip, CPU, 100 ms.
+Use a positive integer for --lead-ms, e.g. 1000 for one second.
+Beyond 500 ms the vehicle continues the fitted trend and periodic motion.
 With no output option only statistics are printed. Press Q or Esc to close the viewer.
 The bundled fixed-camera calibration is approximate. Supply your own for other footage.
 )";
@@ -68,8 +70,8 @@ Options parse(int argc, char **argv) {
         else
             throw std::invalid_argument("unknown option " + key);
     }
-    if (o.lead_ms < 1 || o.lead_ms > 500)
-        throw std::invalid_argument("lead must be 1..500 ms");
+    if (o.lead_ms < 1)
+        throw std::invalid_argument("--lead-ms must be a positive integer");
     if (o.device != "CPU" && o.device != "GPU")
         throw std::invalid_argument("device must be CPU or GPU");
     if (o.input == "samples/spin.mp4" && !fs::is_regular_file(o.input))

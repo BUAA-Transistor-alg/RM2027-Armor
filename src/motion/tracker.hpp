@@ -94,7 +94,10 @@ class Tracker {
     Status step(const View &view, const std::vector<Measurement> &observations);
     Status step(const View &view, const Processed &frame);
     Status status() const;
-    // 从最后一次 step 的时间外推，不改动状态。失效或超出允许的无观测时长返回空。
+    // 从最后一次 step 的曝光时间外推。seconds 须为有限非负数，查询不改动状态。
+    // 车辆在半秒后沿切线延伸，从 0.5 + max_coast 秒起逐步消除网络速度修正，
+    // 按观测历史过渡到长期趋势。周期项按完整时距推进。
+    // 未初始化或当前观测已过期时返回空。预测时距不影响观测有效期。
     std::optional<Estimate> forecast(double seconds) const;
     // 未知前哨中心高度、尚未辨别板高时返回多个可能解。权重仅代表相对支持度。
     std::vector<ForecastCandidate> forecast_candidates(double seconds) const;

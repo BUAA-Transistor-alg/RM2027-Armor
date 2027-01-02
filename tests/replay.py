@@ -13,11 +13,13 @@ def require(ok, message):
         raise RuntimeError(message)
 
 
-def check(rows):
+def check(rows, lead_ms):
+    lag = round(lead_ms * 30 / 1000)
     require(len(rows) == 180, "decoder or two-request queue dropped frames")
     observed = confirmed = comparisons = 0
     for i, row in enumerate(rows):
         t = row["t_s"]
+        require(row["lead_ms"] == lead_ms, "wrong lead setting")
         require(row["frame"] == i and abs(t - i / 30) < 1e-6, "frame or timestamp mismatch")
         for plate in row["detections"]:
             require(len(plate["refined"]) == len(plate["raw"]) == 10, "invalid point layout")
@@ -33,7 +35,7 @@ def check(rows):
                 require(track["future"] is None, "premature output")
                 continue
             future = track["future"]
-            require(abs(future["t_s"] - t - 0.1) < 1e-6, "wrong forecast time")
+            require(abs(future["t_s"] - t - lead_ms / 1000) < 1e-6, "wrong forecast time")
             require(len(future["plates"]) == len(track["now"]["plates"]) == 4, "missing face")
             distances = [
                 sum((x - y) ** 2 for x, y in zip(p["center_m"], (0, 0, 0.9)))
@@ -47,7 +49,7 @@ def check(rows):
             if not arrival or arrival["rms_px"] is None:
                 continue
             origin = arrival["from_frame"]
-            require(origin == i - 3, "arrival is not a previous 100 ms prediction")
+            require(origin == i - lag, "arrival has the wrong forecast time")
             old = next(
                 x for x in rows[origin]["tracks"]
                 if (x["color"], x["number"], x["generation"]) == (1, 3, track["generation"])
@@ -57,8 +59,9 @@ def check(rows):
             require(math.isfinite(arrival["rms_px"]), "invalid comparison")
             comparisons += 1
     # These are broad smoke-test margins, not thresholds applied to the detector.
-    require(observed >= 160 and confirmed >= 150 and comparisons >= 120, "sample tracking regressed")
-    print(f"Blue 3: {observed} with pose, {confirmed} confirmed, {comparisons} comparisons")
+    minimum = 120 if lead_ms == 100 else 60
+    require(observed >= 160 and confirmed >= 150 and comparisons >= minimum, "sample tracking regressed")
+    print(f"Blue 3 +{lead_ms} ms: {observed} with pose, {confirmed} confirmed, {comparisons} comparisons")
 
 
 if __name__ == "__main__":
@@ -67,4 +70,14 @@ if __name__ == "__main__":
         video = Path(folder) / "demo.mp4"
         subprocess.run([sys.argv[1], "--jsonl", str(output), "--output", str(video)], check=True)
         require(video.stat().st_size > 1024, "empty movie")
-        check([json.loads(line) for line in output.read_text(encoding="utf-8").splitlines()])
+        def read_rows():
+            return [json.loads(line) for line in output.read_text(encoding="utf-8").splitlines()]
+
+        short = read_rows()
+        check(short, 100)
+        subprocess.run([sys.argv[1], "--jsonl", str(output), "--lead-ms", "1000"], check=True)
+        long = read_rows()
+        check(long, 1000)
+        for a, b in zip(short, long):
+            require([t["now"] for t in a["tracks"]] == [t["now"] for t in b["tracks"]],
+                    "changing the lead affected the current state")

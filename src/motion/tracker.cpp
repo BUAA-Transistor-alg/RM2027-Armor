@@ -108,6 +108,8 @@ Estimate Hypothesis::forecast(const Layout &l, double t, double dt) const {
     curve.evaluate(l.fixed, t - last + dt, predicted);
     Estimate out;
     out.t = t + dt;
+    if (!std::isfinite(out.t) || !predicted.head<8>().allFinite())
+        throw std::overflow_error("forecast time or state is outside the numeric range");
     out.center = cv3(predicted.head<3>());
     out.velocity = cv3(predicted.segment<3>(VX));
     out.yaw = predicted[A];
@@ -336,8 +338,8 @@ Status Tracker::status() const {
     return impl->state;
 }
 std::optional<Estimate> Tracker::forecast(double seconds) const {
-    if (!(seconds >= 0 && seconds <= .5))
-        throw std::invalid_argument("forecast time must be in [0,0.5] s");
+    if (!std::isfinite(seconds) || seconds < 0)
+        throw std::invalid_argument("forecast time must be finite and non-negative (seconds)");
     if (!impl->state.initialized ||
         impl->time > impl->bank[impl->best].last + impl->model.cfg.max_coast)
         return {};

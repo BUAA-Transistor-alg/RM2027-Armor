@@ -34,11 +34,11 @@ struct Record {
 } // namespace
 
 // 在最新观测的固定水平方向上重采样过去的世界坐标，避免将相机自身转动当作目标运动。
-void adapt_vehicle(Curve &c, const std::deque<History> &seq, const V3 &line) {
+V4 adapt_vehicle(Curve &c, const std::deque<History> &seq, const V3 &line) {
     const double span = seq.back().t - seq.front().t;
     const double dist = line.head<2>().norm();
     if (span < .20 || dist < .01)
-        return;
+        return c.v;
     M3 axes;
     axes << line.y() / dist, -line.x() / dist, 0, line.x() / dist, line.y() / dist, 0, 0, 0, .22;
     std::array<Record, lags.size()> data;
@@ -78,8 +78,11 @@ void adapt_vehicle(Curve &c, const std::deque<History> &seq, const V3 &line) {
         out.head<2>() = axes.topLeftCorner<2, 2>().transpose() * a.head<2>();
         out[3] = a[2] / .22;
     };
+    V4 reference = c.v;
+    restore(reference, ref);
     restore(c.v, primary);
     restore(c.quadratic, quad);
     restore(c.cubic, cubic);
+    return reference;
 }
 } // namespace armor::motion::detail

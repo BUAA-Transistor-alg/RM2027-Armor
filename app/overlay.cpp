@@ -239,6 +239,11 @@ void state_pane(cv::Mat canvas, const Report &r, const Track *tr) {
     double range = .23;
     for (auto &p : now.plates)
         range = std::max(range, cv::norm(p.center - now.center));
+    // Keep a distant future plate inside the top view, clear of the readouts.
+    if (tr->issued) {
+        const auto &f = *tr->issued;
+        range = std::max(range, cv::norm(f.future.plates.at(f.nearest).center - now.center));
+    }
     auto top = [&](Vec p) {
         Vec d = p - now.center;
         return origin + Point(d[0], -d[1]) * (57. / range);
